@@ -14,6 +14,38 @@ Resume text is extracted in the browser. The app sends that text and the job des
 - Caches completed reports in browser storage so the same resume and job description can be opened again without another request.
 - Includes a score guide on the home page to explain the kinds of signals the report looks at.
 
+## How the app is put together
+
+The home page contains the upload form. `Banner.jsx` manages the upload and analysis flow, and `atsEngine.js` extracts resume text, requests Gemini analysis, and prepares the report for display.
+
+```mermaid
+flowchart TD
+  main["main.jsx"] --> router["BrowserRouter"]
+  router --> app["App.jsx"]
+  app --> home["Home.jsx"]
+  home --> banner["Banner.jsx\nUpload, analysis, loading, and error state"]
+  home --> other["Navbar, ScoreGuide, Footer"]
+
+  banner --> form["ResumeAnalyzerForm\nFile and job description inputs"]
+  form -->|selected file| banner
+  banner -->|extract text| extract["atsEngine.js\nextractResumeText"]
+  extract -->|PDF| pdf["PDF.js"]
+  extract -->|DOCX| docx["Mammoth"]
+  extract -->|TXT| txt["TextDecoder"]
+  pdf -->|resume text| banner
+  docx -->|resume text| banner
+  txt -->|resume text| banner
+
+  banner -->|resume text and optional job description| analyse["atsEngine.js\nanalyseResumeWithGemini"]
+  analyse --> cache{"Matching report cached?"}
+  cache -->|yes| report["AnalysisReport.jsx"]
+  cache -->|no| gemini[("Google Gemini API")]
+  gemini -->|structured response| validate["Check and shape report"]
+  validate -->|save report| storage[("Browser localStorage")]
+  validate --> report
+  analyse -. cache lookup .-> storage
+```
+
 ## Run it locally
 
 You’ll need Node.js and npm installed. To run resume analysis, you’ll also need a Gemini API key.
